@@ -95,19 +95,6 @@
     </div>
   </div>
 
-  <div class="panel">
-    <h2>单元 × 材质 明细</h2>
-    <div class="scroll">
-      <table id="umTable">
-        <thead><tr>
-          <th>序号</th><th>单元名称</th><th>材质</th><th>吋径量</th><th>焊接总吋径量</th>
-          <th>当日完成吋径量</th><th>累计完成吋径量</th><th>未完成吋径量</th><th>完成占比</th>
-        </tr></thead>
-        <tbody><tr><td colspan="9" class="empty">加载中…</td></tr></tbody>
-      </table>
-    </div>
-  </div>
-
   <div class="charts">
     <div class="panel">
       <h2>每日完成吋径趋势</h2>
@@ -394,7 +381,6 @@ window.__BOARD_DATA__ = {"ok": true, "project": "联合太阳能多晶硅项目 
       $('kRate').innerHTML = pct(rate).replace('%', '') + '<small>%</small>';
       $('kRemain').textContent = '未完成 ' + num((t.inch || 0) - (t.done_inch || 0)) + ' 吋';
 
-      $('umTable').querySelector('tbody').innerHTML = umRows(d.unit_material || {});
       $('wTable').querySelector('tbody').innerHTML = wRows(d.welder_stats || []);
 
       if (typeof Chart === 'undefined') {
