@@ -12,20 +12,23 @@
            display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
            border-bottom: 1px solid rgba(30,136,229,.18); }
   header h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: .5px;
-              background: linear-gradient(90deg, #1E88E5, #22D3EE); -webkit-background-clip: text;
-              background-clip: text; color: transparent; }
+              background: linear-gradient(90deg, #22D3EE 0%, #4CAF50 100%);
+              -webkit-background-clip: text; background-clip: text; color: transparent;
+              filter: drop-shadow(0 0 14px rgba(76,175,80,.25)); }
   header .meta { font-size: 13px; color: #8FAECB; text-align: right; font-variant-numeric: tabular-nums; }
   main { padding: 24px 28px; max-width: 1520px; margin: 0 auto; }
   .kpis { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
   .kpi { flex: 1; min-width: 184px; background: linear-gradient(135deg, #0F1E33 0%, #0B1728 100%);
          border: 1px solid rgba(30,136,229,.14); border-radius: 16px; padding: 18px 20px;
-         position: relative; overflow: hidden; }
+         position: relative; overflow: hidden;
+         box-shadow: 0 10px 30px -16px rgba(30,136,229,.45); }
   .kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
-                 background: linear-gradient(90deg, #1E88E5, #22D3EE); }
+                 background: linear-gradient(90deg, #1E88E5, #22D3EE, #4CAF50); }
   .kpi.plain::before { background: linear-gradient(90deg, #475569, #64748B); }
   .kpi .l { font-size: 13px; color: #7A9BBB; letter-spacing: .3px; }
   .kpi .v { font-size: 36px; font-weight: 700; line-height: 1.15; margin-top: 8px;
-            font-variant-numeric: tabular-nums; color: #EEF4FB; letter-spacing: -.5px; }
+            font-variant-numeric: tabular-nums; color: #EEF4FB; letter-spacing: -.5px;
+            text-shadow: 0 0 24px rgba(34,211,238,.30); }
   .kpi .v small { font-size: 14px; font-weight: 500; color: #5A7A9A; margin-left: 4px; }
   .kpi .f { font-size: 12px; color: #5A7A9A; margin-top: 4px; }
   .panel { background: linear-gradient(135deg, #0F1E33 0%, #0B1728 100%);
@@ -45,11 +48,12 @@
   td.c { text-align: center; }
   td.l { text-align: left; }
   td.unit { font-weight: 600; color: #E6EDF5; }
-  tr.total td { background: linear-gradient(90deg, #1E88E5, #22D3EE);
+  tr.total td { background: linear-gradient(90deg, #1E88E5, #2E9E5B);
                 color: #041020; font-weight: 700; border: none; }
   .bar { position: relative; height: 14px; min-width: 70px; background: rgba(255,255,255,.06); border-radius: 999px;
          overflow: hidden; }
-  .bar .fill { height: 100%; background: linear-gradient(90deg, #1E88E5, #22D3EE); border-radius: 999px; }
+  .bar .fill { height: 100%; background: linear-gradient(90deg, #1E88E5, #4CAF50); border-radius: 999px;
+               box-shadow: 0 0 12px rgba(76,175,80,.45); }
   .pcttext { font-size: 12px; color: #7A9BBB; }
   tr.total .pcttext { color: #041020; }
   .items { color: #7A9BBB; font-size: 12px; text-align: left; max-width: 420px; }
@@ -187,9 +191,29 @@ window.__BOARD_DATA__ = {"ok": true, "project": "联合太阳能多晶硅技改�
   }
 
   // ---------------- 图表
-  var GREEN = '#1E88E5', GRAY = '#4A6B8A', BLUE = '#60A5FA', ORANGE = '#F59E0B';
+  // 主色蓝 + 树绿点缀：蓝代表工作量，树绿代表完成/进展，视线自然落到绿色
+  var BLUE = '#1E88E5', CYAN = '#22D3EE', TREE = '#4CAF50', GRAY = '#4A6B8A', ORANGE = '#F59E0B';
+  var GREEN = BLUE;
   function kill(key) {
     if (charts[key]) { charts[key].destroy(); charts[key] = null; }
+  }
+  // 垂直渐变（柱状图）：上亮下暗，产生体积感
+  function vgrad(id, top, bottom, h) {
+    var el = document.getElementById(id);
+    if (!el) return top;
+    var g = el.getContext('2d').createLinearGradient(0, 0, 0, h || 300);
+    g.addColorStop(0, top);
+    g.addColorStop(1, bottom);
+    return g;
+  }
+  // 水平渐变（横向柱状图）：起点深、末端亮，强化长度感知
+  function hgrad(id, left, right, w) {
+    var el = document.getElementById(id);
+    if (!el) return left;
+    var g = el.getContext('2d').createLinearGradient(0, 0, w || 600, 0);
+    g.addColorStop(0, left);
+    g.addColorStop(1, right);
+    return g;
   }
   function baseOpts(extra) {
     var o = {
@@ -217,9 +241,12 @@ window.__BOARD_DATA__ = {"ok": true, "project": "联合太阳能多晶硅技改�
         labels: labels,
         datasets: [
           { label: '当日完成吋径', data: daily.map(function (d) { return d.inch; }),
-            backgroundColor: GREEN, borderRadius: 3, maxBarThickness: 26 },
-          { label: '累计完成吋径', type: 'line', data: cumData, borderColor: BLUE,
-            backgroundColor: BLUE, tension: 0.3, pointRadius: 2, yAxisID: 'y1' }
+            backgroundColor: vgrad('dailyChart', CYAN, 'rgba(30,136,229,.20)'),
+            borderColor: CYAN, borderWidth: 1, borderRadius: 3, maxBarThickness: 26 },
+          { label: '累计完成吋径', type: 'line', data: cumData, borderColor: TREE,
+            backgroundColor: 'rgba(76,175,80,.13)', fill: true, borderWidth: 2.5,
+            tension: 0.35, pointRadius: 2.5, pointBackgroundColor: TREE,
+            pointBorderColor: 'rgba(76,175,80,.35)', pointBorderWidth: 4, yAxisID: 'y1' }
         ]
       },
       options: baseOpts({
@@ -249,8 +276,11 @@ window.__BOARD_DATA__ = {"ok": true, "project": "联合太阳能多晶硅技改�
       data: {
         labels: units,
         datasets: [
-          { label: '累计完成吋径', data: done, backgroundColor: GREEN, borderRadius: 3, maxBarThickness: 34 },
-          { label: '未完成吋径', data: todo, backgroundColor: GRAY, borderRadius: 3, maxBarThickness: 34 }
+          { label: '累计完成吋径', data: done,
+            backgroundColor: vgrad('unitChart', TREE, 'rgba(76,175,80,.20)'),
+            borderColor: TREE, borderWidth: 1, borderRadius: 3, maxBarThickness: 34 },
+          { label: '未完成吋径', data: todo,
+            backgroundColor: 'rgba(74,107,138,.42)', borderRadius: 3, maxBarThickness: 34 }
         ]
       },
       options: baseOpts()
@@ -268,7 +298,8 @@ window.__BOARD_DATA__ = {"ok": true, "project": "联合太阳能多晶硅技改�
       data: {
         labels: list.map(welderLabel),
         datasets: [{ label: '当日完成吋径', data: list.map(function (w) { return w.today_inch; }),
-                     backgroundColor: '#1E88E5', borderRadius: 4, maxBarThickness: 18 }]
+                     backgroundColor: hgrad('welderChart', '#1E88E5', TREE, 700),
+                     borderRadius: 4, maxBarThickness: 18 }]
       },
       options: baseOpts({
         indexAxis: 'y',
