@@ -6,10 +6,11 @@
 <title>焊口填报</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-         background: #0B1410; color: #E8EEEA;
-         font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
-  .box { text-align: center; padding: 32px 24px; max-width: 420px; }
+  html, body { margin: 0; height: 100%; background: #0B1410; color: #E8EEEA;
+               font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  /* 载入中的提示层 */
+  #box { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .inner { text-align: center; padding: 32px 24px; max-width: 420px; }
   .spin { width: 44px; height: 44px; margin: 0 auto 20px; border-radius: 50%;
           border: 3px solid rgba(20,184,122,.18); border-top-color: #14B87A;
           animation: r .9s linear infinite; }
@@ -23,50 +24,72 @@
   button { margin-top: 20px; padding: 11px 28px; font-size: 15px; color: #0B1410;
            background: linear-gradient(90deg, #14B87A, #34D399); border: 0;
            border-radius: 10px; font-weight: 600; cursor: pointer; }
+  button.alt { background: none; border: 1px solid #2A4A3E; color: #7FA899; margin-left: 10px; }
   button:active { transform: scale(.97); }
-  .alt { margin-top: 22px; font-size: 12px; color: #3D6B5B; word-break: break-all; }
+  /* 内嵌的服务页面铺满全屏 */
+  #frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: none;
+           background: #F3F5F6; }
 </style>
 </head>
 <body>
-<div class="box" id="box">
-  <div class="spin"></div>
-  <h1>焊接施工填报</h1>
-  <p>正在进入…</p>
+<div id="box">
+  <div class="inner">
+    <div class="spin"></div>
+    <h1 id="ttl">焊接施工填报</h1>
+    <p id="msg">正在进入…</p>
+  </div>
 </div>
+<iframe id="frame" title="焊口填报" allow="fullscreen"></iframe>
 <script>
 (function () {
   var box = document.getElementById('box');
-  var jumped = false;
+  var frame = document.getElementById('frame');
+  var ttl = document.getElementById('ttl');
+  var msg = document.getElementById('msg');
 
-  function fail(msg) {
-    if (jumped) return;
-    box.innerHTML =
-      '<p class="err">暂时无法连接填报服务</p>' +
-      '<p class="hint">' + (msg || '请检查网络后重试') + '</p>' +
-      '<button onclick="location.reload()">重新加载</button>' +
-      '<p class="alt">若持续失败，请联系现场管理员</p>';
-  }
-
-  function go(url) {
-    if (jumped) return;
-    jumped = true;
-    location.replace(url);
-  }
-
-  // 5 秒内没跳转就提示失败
-  var timer = setTimeout(function () { fail('服务器响应超时'); }, 5000);
-
-  // 支持 ?to=admin 跳转到管理后台，默认跳填报页
+  // ?to=admin 或文件名 admin.html => 内嵌管理后台；默认内嵌填报页
   var toAdmin = false;
   try {
     toAdmin = (new URLSearchParams(location.search).get('to') || '') === 'admin';
   } catch (e) {}
-  // admin.html 这个文件名本身也视为进后台
   if (/\/admin\.html?$/i.test(location.pathname)) { toAdmin = true; }
-  if (toAdmin) {
-    document.querySelector('h1').textContent = '管理后台';
-    document.querySelector('.box p').textContent = '正在进入后台…';
+  if (toAdmin) { ttl.textContent = '管理后台'; msg.textContent = '正在进入后台…'; }
+
+  function fail(m) {
+    box.innerHTML =
+      '<div class="inner"><h1>' + ttl.textContent + '</h1>' +
+      '<p class="err">暂时无法连接填报服务</p>' +
+      '<p class="hint">' + (m || '请检查网络后重试') + '</p>' +
+      '<div>' +
+      '<button onclick="location.reload()">重新加载</button>' +
+      '<button class="alt" id="direct">新窗口打开</button>' +
+      '</div>' +
+      '<p class="alt" style="margin-top:18px;font-size:12px;color:#3D6B5B">' + lastUrl + '</p></div>';
+    var b = document.getElementById('direct');
+    if (b && lastUrl) b.onclick = function () { window.open(lastUrl, '_blank'); };
   }
+
+  var lastUrl = '';
+
+  // 关键改造：不再 location.replace 跳走，而是把服务页面内嵌在本页里。
+  // 好处：地址栏永远保持 github.io 固定地址，收藏/书签永不失效。
+  function embed(url) {
+    lastUrl = url;
+    frame.src = url;
+    frame.style.display = 'block';
+    frame.onload = function () {
+      box.style.display = 'none';   // 内页加载成功后撤掉提示层
+    };
+    // iframe 加载慢或失败：8 秒后仍在提示层且内页未触发 onload 则给出兜底
+    setTimeout(function () {
+      if (frame.style.display === 'block' && box.style.display !== 'none' && !loaded) {
+        fail('加载较慢，可稍候或用新窗口打开');
+      }
+    }, 8000);
+  }
+
+  var loaded = false;
+  frame.addEventListener('load', function () { loaded = true; });
 
   fetch('./target.json?_=' + Date.now(), { cache: 'no-store' })
     .then(function (r) {
@@ -74,15 +97,14 @@
       return r.json();
     })
     .then(function (d) {
-      clearTimeout(timer);
       if (d && d.url) {
-        go(String(d.url).replace(/\/+$/, '') + (toAdmin ? '/admin' : '/'));
+        var base = String(d.url).replace(/\/+$/, '');
+        embed(base + (toAdmin ? '/admin' : '/'));
       } else {
         fail('未获取到服务地址');
       }
     })
-    .catch(function (e) {
-      clearTimeout(timer);
+    .catch(function () {
       fail('地址获取失败');
     });
 })();
