@@ -6,11 +6,10 @@
 <title>焊口填报</title>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #0B1410; color: #E8EEEA;
-               font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
-  /* 载入中的提示层 */
-  #box { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
-  .inner { text-align: center; padding: 32px 24px; max-width: 420px; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         background: #0B1410; color: #E8EEEA;
+         font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  .box { text-align: center; padding: 32px 24px; max-width: 440px; }
   .spin { width: 44px; height: 44px; margin: 0 auto 20px; border-radius: 50%;
           border: 3px solid rgba(20,184,122,.18); border-top-color: #14B87A;
           animation: r .9s linear infinite; }
@@ -24,87 +23,100 @@
   button { margin-top: 20px; padding: 11px 28px; font-size: 15px; color: #0B1410;
            background: linear-gradient(90deg, #14B87A, #34D399); border: 0;
            border-radius: 10px; font-weight: 600; cursor: pointer; }
-  button.alt { background: none; border: 1px solid #2A4A3E; color: #7FA899; margin-left: 10px; }
   button:active { transform: scale(.97); }
-  /* 内嵌的服务页面铺满全屏 */
-  #frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: none;
-           background: #F3F5F6; }
+  .star { margin-top: 16px; padding: 10px 14px; border: 1px dashed #2A4A3E; border-radius: 10px;
+          font-size: 13px; color: #7FA899; }
+  .alt { margin-top: 22px; font-size: 12px; color: #3D6B5B; word-break: break-all; }
 </style>
 </head>
 <body>
-<div id="box">
-  <div class="inner">
-    <div class="spin"></div>
-    <h1 id="ttl">焊接施工填报</h1>
-    <p id="msg">正在进入…</p>
-  </div>
+<div class="box" id="box">
+  <div class="spin"></div>
+  <h1>焊接施工填报</h1>
+  <p>正在进入…</p>
 </div>
-<iframe id="frame" title="焊口填报" allow="fullscreen"></iframe>
 <script>
 (function () {
   var box = document.getElementById('box');
-  var frame = document.getElementById('frame');
-  var ttl = document.getElementById('ttl');
-  var msg = document.getElementById('msg');
+  var jumped = false;
 
-  // ?to=admin 或文件名 admin.html => 内嵌管理后台；默认内嵌填报页
+  // ?to=admin 或文件名 admin.html => 进入管理后台；默认进填报页
   var toAdmin = false;
   try {
     toAdmin = (new URLSearchParams(location.search).get('to') || '') === 'admin';
   } catch (e) {}
   if (/\/admin\.html?$/i.test(location.pathname)) { toAdmin = true; }
-  if (toAdmin) { ttl.textContent = '管理后台'; msg.textContent = '正在进入后台…'; }
 
-  function fail(m) {
+  function fail(msg) {
+    if (jumped) return;
     box.innerHTML =
-      '<div class="inner"><h1>' + ttl.textContent + '</h1>' +
+      '<h1>' + (toAdmin ? '管理后台' : '焊接施工填报') + '</h1>' +
       '<p class="err">暂时无法连接填报服务</p>' +
-      '<p class="hint">' + (m || '请检查网络后重试') + '</p>' +
-      '<div>' +
+      '<p class="hint">' + (msg || '请检查网络后重试') + '</p>' +
       '<button onclick="location.reload()">重新加载</button>' +
-      '<button class="alt" id="direct">新窗口打开</button>' +
-      '</div>' +
-      '<p class="alt" style="margin-top:18px;font-size:12px;color:#3D6B5B">' + lastUrl + '</p></div>';
-    var b = document.getElementById('direct');
-    if (b && lastUrl) b.onclick = function () { window.open(lastUrl, '_blank'); };
+      '<p class="alt">若持续失败，请联系现场管理员</p>';
   }
 
-  var lastUrl = '';
-
-  // 关键改造：不再 location.replace 跳走，而是把服务页面内嵌在本页里。
-  // 好处：地址栏永远保持 github.io 固定地址，收藏/书签永不失效。
-  function embed(url) {
-    lastUrl = url;
-    frame.src = url;
-    frame.style.display = 'block';
-    frame.onload = function () {
-      box.style.display = 'none';   // 内页加载成功后撤掉提示层
-    };
-    // iframe 加载慢或失败：8 秒后仍在提示层且内页未触发 onload 则给出兜底
-    setTimeout(function () {
-      if (frame.style.display === 'block' && box.style.display !== 'none' && !loaded) {
-        fail('加载较慢，可稍候或用新窗口打开');
-      }
-    }, 8000);
+  function go(url) {
+    if (jumped) return;
+    jumped = true;
+    location.replace(url);
   }
 
-  var loaded = false;
-  frame.addEventListener('load', function () { loaded = true; });
+  if (toAdmin) {
+    // 管理后台入口页：不自动跳转，先让用户收藏本页（地址永不变），点按钮再进后台
+    document.querySelector('.spin').style.display = 'none';
+    box.innerHTML =
+      '<h1 style="font-size:22px">焊口填报 · 管理后台</h1>' +
+      '<p style="margin:10px 0 0">数据同步 · Excel 回写 · 焊工名单维护</p>' +
+      '<button id="enter" style="font-size:16px;padding:13px 40px;margin-top:26px">进入管理后台</button>' +
+      '<div class="star">★ 可将本页加入浏览器收藏夹，此地址永久有效，<br>后台服务器地址变化时会自动跟随。</div>' +
+      '<p class="alt" id="cur"></p>';
+    var btn = document.getElementById('enter');
+    btn.disabled = true;
+    btn.textContent = '正在获取地址…';
+    fetch('./target.json?_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        if (!d || !d.url) throw new Error('no url');
+        var target = String(d.url).replace(/\/+$/, '') + '/admin';
+        document.getElementById('cur').textContent = '当前服务地址：' + d.url;
+        btn.disabled = false;
+        btn.textContent = '进入管理后台';
+        btn.onclick = function () { go(target); };
+        // 双击按钮区域外不做任何事；回车也可进入
+        document.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' && !btn.disabled) go(target);
+        });
+      })
+      .catch(function () {
+        btn.textContent = '获取地址失败，点击重试';
+        btn.disabled = false;
+        btn.onclick = function () { location.reload(); };
+      });
+    return;
+  }
 
+  // 填报页：扫码直达，自动跳转
+  var timer = setTimeout(function () { fail('服务器响应超时'); }, 5000);
   fetch('./target.json?_=' + Date.now(), { cache: 'no-store' })
     .then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     })
     .then(function (d) {
+      clearTimeout(timer);
       if (d && d.url) {
-        var base = String(d.url).replace(/\/+$/, '');
-        embed(base + (toAdmin ? '/admin' : '/'));
+        go(String(d.url).replace(/\/+$/, '') + '/');
       } else {
         fail('未获取到服务地址');
       }
     })
     .catch(function () {
+      clearTimeout(timer);
       fail('地址获取失败');
     });
 })();
