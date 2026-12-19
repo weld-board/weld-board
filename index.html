@@ -63,6 +63,44 @@
     location.replace(url);
   }
 
+  // cpolar 的公网域名后缀会随接入节点在 .cpolar.cn / .cpolar.top 之间变化，
+  // 所以不能写死：先读 target.json，再依次探测两个域名，用第一个能通的。
+  var FALLBACKS = ['https://weld-gaofei.cpolar.cn', 'https://weld-gaofei.cpolar.top'];
+
+  function probe(base) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var t = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, 6000);
+      fetch(base + '/api/ping?_=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) {
+          if (done) return;
+          done = true; clearTimeout(t);
+          if (r.ok) resolve(base); else reject(new Error('http ' + r.status));
+        })
+        .catch(function (e) {
+          if (done) return;
+          done = true; clearTimeout(t);
+          reject(e);
+        });
+    });
+  }
+
+  function resolveBase() {
+    return fetch('./target.json?_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (d) {
+        var list = [];
+        if (d && d.url) list.push(String(d.url).replace(/\/+$/, ''));
+        FALLBACKS.forEach(function (u) { if (list.indexOf(u) < 0) list.push(u); });
+        function step(i) {
+          if (i >= list.length) return Promise.reject(new Error('all failed'));
+          return probe(list[i]).catch(function () { return step(i + 1); });
+        }
+        return step(0);
+      });
+  }
+
   if (toAdmin) {
     // 管理后台入口页：不自动跳转，先让用户收藏本页（地址永不变），点按钮再进后台
     document.querySelector('.spin').style.display = 'none';
@@ -75,15 +113,10 @@
     var btn = document.getElementById('enter');
     btn.disabled = true;
     btn.textContent = '正在获取地址…';
-    fetch('./target.json?_=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(function (d) {
-        if (!d || !d.url) throw new Error('no url');
-        var target = String(d.url).replace(/\/+$/, '') + '/admin';
-        document.getElementById('cur').textContent = '当前服务地址：' + d.url;
+    resolveBase()
+      .then(function (base) {
+        var target = base + '/admin';
+        document.getElementById('cur').textContent = '当前服务地址：' + base;
         btn.disabled = false;
         btn.textContent = '进入管理后台';
         btn.onclick = function () { go(target); };
@@ -101,24 +134,10 @@
   }
 
   // 填报页：扫码直达，自动跳转
-  var timer = setTimeout(function () { fail('服务器响应超时'); }, 5000);
-  fetch('./target.json?_=' + Date.now(), { cache: 'no-store' })
-    .then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    })
-    .then(function (d) {
-      clearTimeout(timer);
-      if (d && d.url) {
-        go(String(d.url).replace(/\/+$/, '') + '/');
-      } else {
-        fail('未获取到服务地址');
-      }
-    })
-    .catch(function () {
-      clearTimeout(timer);
-      fail('地址获取失败');
-    });
+  var timer = setTimeout(function () { fail('服务器响应超时'); }, 25000);
+  resolveBase()
+    .then(function (base) { clearTimeout(timer); go(base + '/'); })
+    .catch(function () { clearTimeout(timer); fail('地址获取失败'); });
 })();
 </script>
 </body>
