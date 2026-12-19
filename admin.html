@@ -71,7 +71,9 @@
     return new Promise(function (resolve, reject) {
       var done = false;
       var t = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, 6000);
-      fetch(base + '/api/ping?_=' + Date.now(), { cache: 'no-store' })
+      // 用 /api/board 探测而不是 /api/ping：只有 /api/board 带 CORS 头，
+      // 跨域请求 /api/ping 会被浏览器拦成 "Failed to fetch"，导致误判为隧道不通
+      fetch(base + '/api/board?_=' + Date.now(), { cache: 'no-store' })
         .then(function (r) {
           if (done) return;
           done = true; clearTimeout(t);
