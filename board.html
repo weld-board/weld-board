@@ -350,25 +350,41 @@ window.__BOARD_DATA__ = {"ok": true, "project": "联合太阳能多晶硅技改�
   // ---------------- 主流程
   function load() {
     var preData = window.__BOARD_DATA__;
-    // 优先取现场服务器实时数据，GitHub 静态页也能看到当天最新报量；
-    // 超时或失败退回内嵌快照，任何情况都不白屏
-    var API_BASE = 'https://weld-gaofei.cpolar.top';
-    var opts = { cache: 'no-store' };
-    var ctrl = null, timer = null;
-    if (typeof AbortController !== 'undefined') {
-      ctrl = new AbortController();
-      opts.signal = ctrl.signal;
-      timer = setTimeout(function () { ctrl.abort(); }, 12000);
+    // cpolar 的公网域名后缀会随接入节点在 .cpolar.cn / .cpolar.top 之间变化，
+    // 所以按 target.json → .cn → .top 的顺序逐个探测，取第一个能通的；
+    // 全部失败才退回内嵌快照，任何情况都不白屏
+    var BASES = ['https://weld-gaofei.cpolar.cn', 'https://weld-gaofei.cpolar.top'];
+    function fetchOne(base) {
+      var opts = { cache: 'no-store' };
+      var ctrl = null, timer = null;
+      if (typeof AbortController !== 'undefined') {
+        ctrl = new AbortController();
+        opts.signal = ctrl.signal;
+        timer = setTimeout(function () { ctrl.abort(); }, 12000);
+      }
+      return fetch(base + '/api/board', opts)
+        .then(function (r) {
+          if (timer) clearTimeout(timer);
+          if (!r.ok) throw new Error('http ' + r.status);
+          return r.json();
+        })
+        .catch(function (e) {
+          if (timer) clearTimeout(timer);
+          throw e;
+        });
     }
-    var p = fetch(API_BASE + '/api/board', opts)
-      .then(function (r) {
-        if (timer) clearTimeout(timer);
-        if (!r.ok) throw new Error('http ' + r.status);
-        return r.json();
-      })
-      .catch(function () {
-        if (timer) clearTimeout(timer);
-        return preData;
+    var p = fetch('target.json?_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (tj) {
+        var list = [];
+        if (tj && tj.url) list.push(String(tj.url).replace(/\/+$/, ''));
+        BASES.forEach(function (b) { if (list.indexOf(b) < 0) list.push(b); });
+        function step(i) {
+          if (i >= list.length) return preData;
+          return fetchOne(list[i]).catch(function () { return step(i + 1); });
+        }
+        return step(0);
       });
     p.then(function (d) {
       var t = d.total || {};
