@@ -363,8 +363,15 @@ window.__BOARD_DATA__ = {"ok": true, "project": "联合太阳能多晶硅技改�
   }
   function drawWelderRank(list) {
     kill('rank');
+    // 当日对比只看当天有量的人；当日为 0 的留在下方明细表里，避免柱子挤在一起
+    list = (list || []).filter(function (w) { return (w.today_welds || 0) > 0; });
     if (!list.length) { $('welderTodayEmpty').hidden = false; return; }
+    $('welderTodayEmpty').hidden = true;
     list = list.slice().sort(function (a, b) { return (b.today_inch || 0) - (a.today_inch || 0); });
+    // 容器高度按人数撑开：固定 320px 时十几个人挤在一起，y 轴标签会被自动跳格，
+    // 看起来像只显示了几个人
+    var box = $('welderChart').parentNode;
+    box.style.height = Math.max(320, list.length * 26) + 'px';
     charts.rank = new Chart($('welderChart'), {
       type: 'bar',
       data: {
@@ -377,7 +384,7 @@ window.__BOARD_DATA__ = {"ok": true, "project": "联合太阳能多晶硅技改�
         indexAxis: 'y',
         scales: {
           x: { beginAtZero: true, ticks: { color: '#5A7A9A', font: { size: 11 }, precision: 0, callback: function (v) { return Math.round(v); } } },
-          y: { grid: { display: false }, ticks: { color: '#C3D4E6', font: { size: 12 } } }
+          y: { grid: { display: false }, ticks: { color: '#C3D4E6', font: { size: 12 }, autoSkip: false, maxRotation: 0 } }
         },
         plugins: {
           legend: { display: false },
