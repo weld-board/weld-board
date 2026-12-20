@@ -67,6 +67,9 @@
     main { padding: 16px; }
   }
   .scroll { overflow-x: auto; }
+  /* 装置区域表：数值居中更好对齐阅读 */
+  #areaTable th, #areaTable td { text-align: center; }
+  #areaTable td.l { text-align: left; }
 </style>
 </head>
 <body>
@@ -201,7 +204,8 @@ window.__BOARD_DATA__ = {"ok": true, "project": "联合太阳能多晶硅技改�
   }
 
   // ---------------- 各装置区域当日完成
-  function areaRows(list) {
+  // totalWelders 传全项目当日出勤焊工去重人数：各区域相加会把跨区域作业的同一焊工重复计数
+  function areaRows(list, totalWelders) {
     if (!list.length) return '<tr><td colspan="7" class="empty">暂无装置区域数据</td></tr>';
     var sum = { today_inch: 0, today_welds: 0, done_inch: 0, inch: 0 };
     var rows = list.map(function (a) {
@@ -226,7 +230,7 @@ window.__BOARD_DATA__ = {"ok": true, "project": "联合太阳能多晶硅技改�
       '<td class="l">合计</td>' +
       '<td>' + num(sum.today_inch) + '</td>' +
       '<td class="c">' + sum.today_welds + '</td>' +
-      '<td class="c">' + '—' + '</td>' +
+      '<td class="c">' + (totalWelders || 0) + '</td>' +
       '<td>' + num(sum.done_inch) + '</td>' +
       '<td>' + num(sum.inch) + '</td>' +
       '<td><span class="pcttext">' + pct(totalRate) + '</span></td>' +
@@ -428,8 +432,8 @@ window.__BOARD_DATA__ = {"ok": true, "project": "联合太阳能多晶硅技改�
       $('kRate').innerHTML = pct(rate).replace('%', '') + '<small>%</small>';
       $('kRemain').textContent = '未完成 ' + num((t.inch || 0) - (t.done_inch || 0)) + ' 吋';
 
-      $('areaTable').querySelector('tbody').innerHTML = areaRows(d.area || []);
-      if (wd) $('areaHint').textContent = '当日（' + wd + '）完成情况 · 出勤焊工 = 该区域当日有完成记录的焊工去重人数';
+      $('areaTable').querySelector('tbody').innerHTML = areaRows(d.area || [], onDuty);
+      if (wd) $('areaHint').textContent = '当日（' + wd + '）完成情况 · 出勤焊工 = 该区域当日有完成记录的焊工去重人数，合计为全项目去重';
 
       $('wTable').querySelector('tbody').innerHTML = wRows(d.welder_stats || []);
 
